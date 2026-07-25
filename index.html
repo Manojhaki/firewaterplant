@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Fire Water Plant</title>
+<style>
+  :root{
+    --fire-1:#ff7a45; --fire-2:#ff3d00;
+    --water-1:#4fc3f7; --water-2:#0091ea;
+    --plant-1:#9ccc65; --plant-2:#2e7d32;
+    --bg-1:#0b0f1a; --bg-2:#141b2e;
+    --ink:#f4f7fb; --ink-dim:#8e9bb3;
+    --panel:rgba(255,255,255,0.06);
+    --panel-border:rgba(255,255,255,0.10);
+    --safe-t:env(safe-area-inset-top,0px);
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100dvh;
+    background:radial-gradient(1200px 800px at 50% -10%, #1b2440 0%, var(--bg-1) 55%) fixed;
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  #app{
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    padding:calc(var(--safe-t) + 12px) 16px calc(var(--safe-b) + 16px);
+  }
+
+  /* ---------- header / scoreboard ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px;
+  }
+  .title{
+    font-size:15px; font-weight:700; letter-spacing:0.02em; color:var(--ink-dim);
+    display:flex; align-items:center; gap:6px;
+  }
+  .title b{color:var(--ink);}
+  .icon-btn{
+    width:36px;height:36px;border-radius:10px;
+    background:var(--panel); border:1px solid var(--panel-border);
+    color:var(--ink); font-size:16px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .scoreboard{
+    margin-top:10px;
+    display:grid; grid-template-columns:1fr auto 1fr;
+    align-items:center;
+    background:var(--panel); border:1px solid var(--panel-border);
+    border-radius:16px; padding:10px 16px;
+  }
+  .score-side{display:flex; flex-direction:column; gap:2px;}
+  .score-side.cpu{align-items:flex-end;}
+  .score-label{font-size:11px; color:var(--ink-dim); text-transform:uppercase; letter-spacing:0.08em;}
+  .score-num{font-size:28px; font-weight:800; line-height:1;}
+  .score-mid{
+    display:flex; flex-direction:column; align-items:center; gap:4px; padding:0 12px;
+    color:var(--ink-dim); font-size:12px;
+  }
+  .pips{display:flex; gap:5px;}
+  .pip{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.15);}
+  .pip.win{background:var(--plant-1);}
+  .pip.lose{background:var(--fire-1);}
+
+  /* ---------- arena ---------- */
+  .arena{
+    flex:1;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+    min-height:0;
+  }
+  .clash-row{
+    display:flex; align-items:center; justify-content:center;
+    width:100%; max-width:420px; gap:18px;
+    position:relative;
+  }
+  .slot{
+    width:34vw; max-width:150px; aspect-ratio:1/1;
+    border-radius:32px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:min(16vw,72px);
+    background:var(--panel); border:1px solid var(--panel-border);
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1), opacity .25s, filter .25s, box-shadow .25s;
+    position:relative;
+  }
+  .slot.you{transform:translateX(-8px);}
+  .slot.cpu{transform:translateX(8px);}
+  .slot .tag{
+    position:absolute; bottom:-22px; font-size:11px; color:var(--ink-dim);
+    text-transform:uppercase; letter-spacing:.08em; white-space:nowrap;
+  }
+  .vs{font-size:13px; font-weight:800; color:var(--ink-dim); letter-spacing:.1em;}
+
+  .slot.enter-you{animation:slideInLeft .38s cubic-bezier(.2,.8,.2,1) both;}
+  .slot.enter-cpu{animation:slideInRight .38s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes slideInLeft{from{transform:translateX(-70px) scale(.7); opacity:0;} to{transform:translateX(-8px) scale(1); opacity:1;}}
+  @keyframes slideInRight{from{transform:translateX(70px) scale(.7); opacity:0;} to{transform:translateX(8px) scale(1); opacity:1;}}
+
+  .clash-row.impact .slot{animation:shake .32s ease;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    20%{transform:translateX(-6px) rotate(-2deg);}
+    40%{transform:translateX(5px) rotate(2deg);}
+    60%{transform:translateX(-4px);}
+    80%{transform:translateX(3px);}
+  }
+  .slot.winner{
+    transform:scale(1.14) !important;
+    box-shadow:0 0 0 2px rgba(255,255,255,0.25), 0 0 30px 6px var(--glow, rgba(255,255,255,0.25));
+  }
+  .slot.loser{
+    transform:scale(.86) !important;
+    opacity:.45; filter:grayscale(.6);
+  }
+  .slot.draw{
+    box-shadow:0 0 0 2px rgba(255,255,255,0.2);
+  }
+  .flash{
+    position:absolute; inset:-40px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,0.55), transparent 60%);
+    opacity:0; pointer-events:none;
+  }
+  .flash.go{animation:flashPop .38s ease-out;}
+  @keyframes flashPop{0%{opacity:.9; transform:scale(.3);} 100%{opacity:0; transform:scale(1.6);}}
+
+  .thinking{animation:pulse .5s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.55;}}
+
+  /* ---------- result banner ---------- */
+  .result-banner{
+    position:absolute; top:-8px; left:50%; transform:translate(-50%,-14px);
+    padding:8px 16px; border-radius:999px;
+    font-size:13px; font-weight:700; text-align:center; white-space:nowrap;
+    background:var(--panel); border:1px solid var(--panel-border);
+    opacity:0; transition:opacity .2s, transform .2s;
+  }
+  .result-banner.show{opacity:1; transform:translate(-50%,-40px);}
+
+  /* ---------- choice controls ---------- */
+  .rules-hint{
+    text-align:center; font-size:11.5px; color:var(--ink-dim); margin:0 0 10px;
+  }
+  .choices{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+    padding-bottom:4px;
+  }
+  .choice-btn{
+    aspect-ratio:1/0.92;
+    border-radius:22px;
+    border:1px solid var(--panel-border);
+    background:var(--panel);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:4px;
+    font-size:min(9.5vw,40px);
+    color:var(--ink);
+    transition:transform .12s ease, background .2s;
+  }
+  .choice-btn span.label{font-size:11px; font-weight:700; color:var(--ink-dim); text-transform:uppercase; letter-spacing:.06em;}
+  .choice-btn:active{transform:scale(.92);}
+  .choice-btn.fire{background:linear-gradient(160deg, rgba(255,122,69,.18), rgba(255,61,0,.05));}
+  .choice-btn.water{background:linear-gradient(160deg, rgba(79,195,247,.18), rgba(0,145,234,.05));}
+  .choice-btn.plant{background:linear-gradient(160deg, rgba(156,204,101,.18), rgba(46,125,50,.05));}
+  .choices.disabled .choice-btn{opacity:.5; pointer-events:none;}
+
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(8,10,18,0.86);
+    backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+    z-index:20;
+  }
+  .overlay.hidden{display:none;}
+  .card{
+    width:100%; max-width:360px;
+    background:var(--bg-2); border:1px solid var(--panel-border);
+    border-radius:24px; padding:28px 24px;
+    text-align:center;
+  }
+  .card h1{margin:0 0 4px; font-size:26px;}
+  .card .sub{color:var(--ink-dim); font-size:13.5px; margin-bottom:22px;}
+  .glyphs{font-size:34px; margin-bottom:18px; letter-spacing:8px;}
+  .len-row{display:flex; gap:10px; margin-bottom:22px;}
+  .len-btn{
+    flex:1; padding:14px 0; border-radius:14px;
+    background:var(--panel); border:1px solid var(--panel-border);
+    color:var(--ink); font-size:15px; font-weight:700;
+  }
+  .len-btn.selected{
+    background:linear-gradient(160deg, rgba(79,195,247,.35), rgba(156,204,101,.25));
+    border-color:rgba(255,255,255,0.35);
+  }
+  .big-btn{
+    width:100%; padding:15px 0; border-radius:14px; border:none;
+    background:linear-gradient(135deg, var(--water-1), var(--plant-2));
+    color:#06210f; font-size:16px; font-weight:800;
+  }
+  .big-btn:active{filter:brightness(.92);}
+  .match-emoji{font-size:52px; margin-bottom:6px;}
+  .match-title{font-size:22px; font-weight:800; margin-bottom:4px;}
+  .match-sub{color:var(--ink-dim); font-size:13.5px; margin-bottom:22px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="title">🔥💧🌱 <b>Fire&nbsp;Water&nbsp;Plant</b></div>
+    <button class="icon-btn" id="menuBtn" aria-label="Restart">↺</button>
+  </header>
+
+  <div class="scoreboard">
+    <div class="score-side you">
+      <div class="score-label">You</div>
+      <div class="score-num" id="youScore">0</div>
+    </div>
+    <div class="score-mid">
+      <div id="roundLabel">Round 1</div>
+      <div class="pips" id="pips"></div>
+    </div>
+    <div class="score-side cpu">
+      <div class="score-label">CPU</div>
+      <div class="score-num" id="cpuScore">0</div>
+    </div>
+  </div>
+
+  <div class="arena">
+    <div class="clash-row" id="clashRow">
+      <div class="flash" id="flash"></div>
+      <div class="slot you" id="youSlot">
+        <span id="youIcon">❔</span>
+        <span class="tag">you</span>
+      </div>
+      <div class="vs">VS</div>
+      <div class="slot cpu" id="cpuSlot">
+        <span id="cpuIcon">❔</span>
+        <span class="tag">cpu</span>
+      </div>
+      <div class="result-banner" id="resultBanner"></div>
+    </div>
+  </div>
+
+  <p class="rules-hint">Fire burns Plant · Plant drinks Water · Water douses Fire</p>
+
+  <div class="choices" id="choices">
+    <button class="choice-btn fire" data-el="fire">🔥<span class="label">Fire</span></button>
+    <button class="choice-btn water" data-el="water">💧<span class="label">Water</span></button>
+    <button class="choice-btn plant" data-el="plant">🌱<span class="label">Plant</span></button>
+  </div>
+
+</div>
+
+<!-- Start screen -->
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="glyphs">🔥💧🌱</div>
+    <h1>Fire Water Plant</h1>
+    <div class="sub">Fire &gt; Plant &gt; Water &gt; Fire</div>
+    <div class="len-row" id="lenRow">
+      <button class="len-btn" data-len="3">Bo3</button>
+      <button class="len-btn selected" data-len="5">Bo5</button>
+      <button class="len-btn" data-len="7">Bo7</button>
+    </div>
+    <button class="big-btn" id="startBtn">Start Match</button>
+  </div>
+</div>
+
+<!-- Match end screen -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="card">
+    <div class="match-emoji" id="endEmoji">🏆</div>
+    <div class="match-title" id="endTitle">You Win!</div>
+    <div class="match-sub" id="endSub">4 – 2</div>
+    <button class="big-btn" id="playAgainBtn">Play Again</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var ELEMENTS = ["fire","water","plant"];
+  var ICON = { fire:"🔥", water:"💧", plant:"🌱" };
+  var BEATS = { fire:"plant", plant:"water", water:"fire" };
+  var VERB = {
+    "fire-plant":"Fire burns Plant",
+    "plant-water":"Plant drinks Water",
+    "water-fire":"Water douses Fire"
+  };
+  var GLOW = { fire:"rgba(255,122,69,.55)", water:"rgba(79,195,247,.55)", plant:"rgba(156,204,101,.55)" };
+
+  var el = {
+    youIcon: document.getElementById("youIcon"),
+    cpuIcon: document.getElementById("cpuIcon"),
+    youSlot: document.getElementById("youSlot"),
+    cpuSlot: document.getElementById("cpuSlot"),
+    clashRow: document.getElementById("clashRow"),
+    flash: document.getElementById("flash"),
+    resultBanner: document.getElementById("resultBanner"),
+    youScore: document.getElementById("youScore"),
+    cpuScore: document.getElementById("cpuScore"),
+    roundLabel: document.getElementById("roundLabel"),
+    pips: document.getElementById("pips"),
+    choices: document.getElementById("choices"),
+    startOverlay: document.getElementById("startOverlay"),
+    endOverlay: document.getElementById("endOverlay"),
+    lenRow: document.getElementById("lenRow"),
+    startBtn: document.getElementById("startBtn"),
+    playAgainBtn: document.getElementById("playAgainBtn"),
+    menuBtn: document.getElementById("menuBtn"),
+    endEmoji: document.getElementById("endEmoji"),
+    endTitle: document.getElementById("endTitle"),
+    endSub: document.getElementById("endSub")
+  };
+
+  var state = { matchLen:5, target:3, you:0, cpu:0, round:1, busy:false };
+
+  /* ---------------- sound (synthesized, no assets) ---------------- */
+  var actx = null;
+  function ctx(){
+    if(!actx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC();
+    }
+    if(actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(freq, start, dur, type, gain){
+    var c = ctx();
+    var osc = c.createOscillator();
+    var g = c.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, c.currentTime + start);
+    g.gain.setValueAtTime(0, c.currentTime + start);
+    g.gain.linearRampToValueAtTime(gain || 0.18, c.currentTime + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
+    osc.connect(g); g.connect(c.destination);
+    osc.start(c.currentTime + start);
+    osc.stop(c.currentTime + start + dur + 0.02);
+  }
+  function sfxTap(){ tone(520, 0, 0.06, "square", 0.10); }
+  function sfxWin(){ tone(523,0,.12,"triangle",.16); tone(659,.10,.12,"triangle",.16); tone(784,.20,.22,"triangle",.18); }
+  function sfxLose(){ tone(300,0,.16,"sawtooth",.12); tone(220,.12,.22,"sawtooth",.12); }
+  function sfxDraw(){ tone(400,0,.10,"sine",.12); tone(400,.12,.10,"sine",.12); }
+  function vibrate(pattern){ if(navigator.vibrate) navigator.vibrate(pattern); }
+
+  /* ---------------- match setup ---------------- */
+  function resetMatch(len){
+    state.matchLen = len;
+    state.target = Math.ceil(len/2);
+    state.you = 0; state.cpu = 0; state.round = 1; state.busy = false;
+    el.youScore.textContent = "0";
+    el.cpuScore.textContent = "0";
+    el.youIcon.textContent = "❔";
+    el.cpuIcon.textContent = "❔";
+    el.youSlot.className = "slot you";
+    el.cpuSlot.className = "slot cpu";
+    el.resultBanner.className = "result-banner";
+    el.resultBanner.textContent = "";
+    el.choices.classList.remove("disabled");
+    renderPips();
+    renderRound();
+  }
+  function renderRound(){
+    el.roundLabel.textContent = "Round " + state.round;
+  }
+  function renderPips(){
+    el.pips.innerHTML = "";
+    for(var i=0;i<state.matchLen;i++){
+      var d = document.createElement("div");
+      d.className = "pip";
+      el.pips.appendChild(d);
+    }
+  }
+  function markPip(index, outcome){
+    var pip = el.pips.children[index];
+    if(pip) pip.classList.add(outcome === "you" ? "win" : "lose");
+  }
+
+  /* ---------------- round flow ---------------- */
+  function handleChoice(playerEl){
+    if(state.busy) return;
+    state.busy = true;
+    el.choices.classList.add("disabled");
+    sfxTap();
+    vibrate(10);
+
+    el.resultBanner.className = "result-banner";
+    el.youSlot.className = "slot you enter-you";
+    el.cpuSlot.className = "slot cpu enter-cpu thinking";
+    el.youIcon.textContent = ICON[playerEl];
+
+    var flickerEls = ELEMENTS.slice();
+    var flickerCount = 0;
+    var flickerTimer = setInterval(function(){
+      el.cpuIcon.textContent = ICON[flickerEls[flickerCount % 3]];
+      flickerCount++;
+    }, 70);
+
+    setTimeout(function(){
+      clearInterval(flickerTimer);
+      var cpuEl = ELEMENTS[Math.floor(Math.random()*3)];
+      el.cpuSlot.classList.remove("thinking");
+      el.cpuIcon.textContent = ICON[cpuEl];
+      resolveRound(playerEl, cpuEl);
+    }, 480);
+  }
+
+  function resolveRound(playerEl, cpuEl){
+    el.clashRow.classList.add("impact");
+    el.flash.classList.add("go");
+    setTimeout(function(){
+      el.clashRow.classList.remove("impact");
+      el.flash.classList.remove("go");
+    }, 380);
+
+    var outcome; // "you" | "cpu" | "draw"
+    if(playerEl === cpuEl) outcome = "draw";
+    else if(BEATS[playerEl] === cpuEl) outcome = "you";
+    else outcome = "cpu";
+
+    setTimeout(function(){
+      showResult(playerEl, cpuEl, outcome);
+    }, 260);
+  }
+
+  function showResult(playerEl, cpuEl, outcome){
+    var banner = el.resultBanner;
+    if(outcome === "draw"){
+      banner.textContent = "Draw — both chose " + ICON[playerEl];
+      el.youSlot.classList.add("draw");
+      el.cpuSlot.classList.add("draw");
+      sfxDraw();
+      vibrate([10,40,10]);
+    } else {
+      var winnerEl = outcome === "you" ? playerEl : cpuEl;
+      var loserEl = outcome === "you" ? cpuEl : playerEl;
+      var verb = VERB[winnerEl + "-" + loserEl];
+      banner.textContent = (outcome === "you" ? "You win! " : "CPU wins! ") + verb;
+
+      var winSlot = outcome === "you" ? el.youSlot : el.cpuSlot;
+      var loseSlot = outcome === "you" ? el.cpuSlot : el.youSlot;
+      winSlot.classList.add("winner");
+      winSlot.style.setProperty("--glow", GLOW[winnerEl]);
+      loseSlot.classList.add("loser");
+
+      if(outcome === "you"){ sfxWin(); vibrate([15,30,15]); }
+      else { sfxLose(); vibrate(60); }
+
+      if(outcome === "you") state.you++; else state.cpu++;
+      el.youScore.textContent = state.you;
+      el.cpuScore.textContent = state.cpu;
+      markPip(state.round - 1, outcome);
+    }
+    banner.classList.add("show");
+
+    setTimeout(function(){
+      if(state.you >= state.target || state.cpu >= state.target){
+        endMatch();
+      } else {
+        state.round++;
+        renderRound();
+        state.busy = false;
+        el.choices.classList.remove("disabled");
+      }
+    }, 1150);
+  }
+
+  function endMatch(){
+    var youWin = state.you > state.cpu;
+    el.endEmoji.textContent = youWin ? "🏆" : "💀";
+    el.endTitle.textContent = youWin ? "You Win the Match!" : "CPU Wins the Match";
+    el.endSub.textContent = state.you + " – " + state.cpu;
+    el.endOverlay.classList.remove("hidden");
+  }
+
+  /* ---------------- events ---------------- */
+  el.choices.addEventListener("click", function(e){
+    var btn = e.target.closest(".choice-btn");
+    if(!btn) return;
+    handleChoice(btn.getAttribute("data-el"));
+  });
+
+  el.lenRow.addEventListener("click", function(e){
+    var btn = e.target.closest(".len-btn");
+    if(!btn) return;
+    Array.prototype.forEach.call(el.lenRow.children, function(b){ b.classList.remove("selected"); });
+    btn.classList.add("selected");
+    state.matchLen = parseInt(btn.getAttribute("data-len"), 10);
+  });
+
+  el.startBtn.addEventListener("click", function(){
+    ctx(); // unlock audio on user gesture
+    resetMatch(state.matchLen);
+    el.startOverlay.classList.add("hidden");
+  });
+
+  el.playAgainBtn.addEventListener("click", function(){
+    el.endOverlay.classList.add("hidden");
+    el.startOverlay.classList.remove("hidden");
+  });
+
+  el.menuBtn.addEventListener("click", function(){
+    el.endOverlay.classList.add("hidden");
+    el.startOverlay.classList.remove("hidden");
+  });
+
+})();
+</script>
+</body>
+</html>
